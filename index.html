@@ -1,0 +1,1181 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quản lý quỹ nhóm CKII Nội - Bạc Liêu</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body,input,select,button,textarea{
+ font-family:"Times New Roman",Times,serif;
+ font-size:16px
+}
+body{margin:0;background:#eef3f8;color:#16334f}
+header{
+ background:linear-gradient(135deg,#102e50,#205c89);
+ color:white;text-align:center;padding:28px 15px
+}
+h1{font-size:clamp(21px,3.5vw,32px);margin:0 auto 15px;max-width:1100px}
+header p{margin:5px}
+main{max-width:1250px;margin:auto;padding:15px}
+h2{font-size:22px;margin-top:0}
+h3{font-size:19px}
+.cards{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px
+}
+.stat{
+ background:white;border-radius:10px;padding:18px 8px;
+ text-align:center;border:1px solid #d8e1eb;
+ border-top:5px solid currentColor;font-weight:bold
+}
+.stat strong{
+ display:block;font-size:clamp(20px,3vw,32px);
+ margin-top:12px;overflow-wrap:anywhere
+}
+.green{color:#15803d}
+.red{color:#b91c1c}
+.blue{color:#1d4e89}
+.panel{
+ background:white;border:1px solid #d7e0ea;
+ padding:17px;border-radius:9px;margin:15px 0
+}
+nav,.actions,.toolbar{
+ display:flex;flex-wrap:wrap;gap:8px;
+ align-items:center;margin:12px 0
+}
+.toolbar{justify-content:space-between}
+nav button{flex:1}
+button,input,select,textarea{
+ border:1px solid #b8c9da;border-radius:6px;
+ padding:10px;background:white;color:#173652
+}
+button{cursor:pointer;font-weight:bold;min-height:42px}
+button:hover{background:#e7eff8}
+button:disabled{opacity:.5;cursor:wait}
+.primary{background:#153c65;color:white;border-color:#153c65}
+.primary:hover{background:#245b8b}
+.grid{
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
+ gap:12px
+}
+label{display:flex;flex-direction:column;gap:5px;min-width:0}
+label input,label select,label textarea{width:100%;min-width:0}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:10px;border:1px solid #d5dfeb;text-align:left}
+th{background:#e7eef6}
+tr:nth-child(even){background:#f8fafc}
+.empty{text-align:center;padding:24px;color:#66778b}
+small,.muted{color:#667b90}
+#notice{
+ background:#e3edf7;border-radius:6px;padding:12px;
+ white-space:pre-wrap
+}
+#notice.error{background:#ffeded;color:#a11b24}
+dialog{
+ width:min(900px,95vw);max-height:90vh;overflow:auto;
+ border:1px solid #bccddd;border-radius:12px;padding:20px
+}
+dialog::backdrop{background:#10284499}
+dialog form{display:flex;flex-direction:column;gap:12px}
+dialog input[type=checkbox]{width:18px;height:18px}
+.check{flex-direction:row;align-items:center}
+progress{width:100%;height:18px}
+footer{text-align:center;padding:20px;color:#536b82}
+[hidden]{display:none!important}
+.bar{height:20px;border-radius:4px}
+@media(max-width:700px){
+ main{padding:8px}
+ .cards{gap:6px}
+ .stat{font-size:13px;padding:12px 4px}
+ .panel{padding:11px}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ nav button{flex:1 1 29%}
+ th,td{padding:8px}
+}
+@media print{
+ nav,.toolbar,#filters,button,dialog,#notice,.no-print{
+ display:none!important
+ }
+ header,body{background:white;color:black}
+ .scroll{overflow:visible}
+ main{padding:0}
+ table{font-size:12px}
+ tr{break-inside:avoid}
+}
+</style>
+</head>
+
+<body>
+<header>
+<h1>QUẢN LÝ QUỸ NHÓM LỚP BÁC SĨ CHUYÊN KHOA CẤP II NỘI - BẠC LIÊU</h1>
+<p>Created by: BSCKI. HUỲNH VĂN LÂU</p>
+<p><i>Học viên lớp CKII Nội</i></p>
+</header>
+
+<main>
+
+<div class="toolbar">
+<b id="role">Chế độ người xem</b>
+<div class="actions">
+<button onclick="load()">↻ Làm mới</button>
+<button id="adminBtn" onclick="adminPanel()">🔒 Quản trị</button>
+</div>
+</div>
+
+<p id="notice">Đang khởi tạo...</p>
+
+<div class="cards">
+<div class="stat green">
+TỔNG THU<strong id="totalIn">0 đ</strong>
+</div>
+<div class="stat red">
+TỔNG CHI<strong id="totalOut">0 đ</strong>
+</div>
+<div class="stat blue" id="balanceBox">
+SỐ TIỀN CÒN LẠI<strong id="balance">0 đ</strong>
+</div>
+</div>
+
+<p id="negative" class="red" hidden>
+<b>⚠ QUỸ ĐANG ÂM</b>
+</p>
+
+<nav id="menu">
+<button data-page="home">Tổng quan</button>
+<button data-page="income">Thu quỹ</button>
+<button data-page="expenses">Chi quỹ</button>
+<button data-page="rounds">Đợt thu</button>
+<button data-page="members">Thành viên</button>
+<button data-page="report">Báo cáo</button>
+</nav>
+
+<section class="panel" id="filters">
+<h2>Bộ lọc dữ liệu</h2>
+<form id="filterForm">
+<div class="grid">
+<label>Người nộp
+<select name="member" id="filterMember"></select>
+</label>
+<label>Đợt thu
+<select name="round" id="filterRound"></select>
+</label>
+<label>Trạng thái đóng quỹ
+<select name="status">
+<option value="">Tất cả</option>
+<option>Chưa nộp</option>
+<option>Nộp một phần</option>
+<option>Đã nộp đủ</option>
+<option>Nộp thừa</option>
+</select>
+</label>
+<label>Thu từ ngày
+<input name="inFrom" type="date">
+</label>
+<label>Thu đến ngày
+<input name="inTo" type="date">
+</label>
+<label>Chi từ ngày
+<input name="outFrom" type="date">
+</label>
+<label>Chi đến ngày
+<input name="outTo" type="date">
+</label>
+<label>Tháng
+<input name="month" type="month">
+</label>
+<label>Năm
+<input name="year" type="number" min="1900" max="9999">
+</label>
+<label>Quý
+<select name="quarter">
+<option value="">Tất cả</option>
+<option value="1">Quý I</option>
+<option value="2">Quý II</option>
+<option value="3">Quý III</option>
+<option value="4">Quý IV</option>
+</select>
+</label>
+<label>Tìm nội dung thu
+<input name="searchIn" type="search">
+</label>
+<label>Tìm nội dung chi
+<input name="searchOut" type="search">
+</label>
+</div>
+<div class="actions">
+<button class="primary">Áp dụng bộ lọc</button>
+<button type="button" onclick="resetFilters()">Đặt lại</button>
+</div>
+</form>
+</section>
+
+<section class="panel" id="content"></section>
+<p id="updated" class="muted"></p>
+
+</main>
+
+<footer>
+Created by: BSCKI. HUỲNH VĂN LÂU – Học viên lớp CKII Nội
+</footer>
+
+<dialog id="modal"></dialog>
+
+<script>
+"use strict";
+
+// ======================================
+// 1. KẾT NỐI SUPABASE
+// Sẽ điền hai thông số này tại BƯỚC 6.
+// ======================================
+
+const SUPABASE_URL = "https://nrsstobbircpacieugmn.supabase.co";
+const SUPABASE_KEY = "sb_publishable_nuhW72df-NDN0gRYg4DCUw_-sPY_QuM";
+
+const $ = id => document.getElementById(id);
+
+const configured =
+ SUPABASE_URL.startsWith("https://") &&
+ !SUPABASE_KEY.startsWith("YOUR_") &&
+ !!window.supabase;
+
+const db = configured
+ ? window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY)
+ : null;
+
+const names = [
+ "Bs. Hoàng","Bs. Phương","Bs. An",
+ "Bs. Duyên","Bs. Lâu","Bs. Thảo",
+ "Bs. Nhã","Bs. Khang","Bs. Huyền"
+];
+
+const tables = [
+ "members","rounds","round_targets","income","expenses"
+];
+
+let data = {
+ members:names.map((name,i)=>({
+ id:"preview-"+i,name,sort_order:i+1,active:true
+ })),
+ rounds:[],round_targets:[],income:[],expenses:[]
+};
+
+let admin=false;
+let recovery=false;
+let loading=false;
+let saving=false;
+let page="home";
+let filters={};
+
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",
+ '"':"&quot;","'":"&#39;"
+})[c]);
+
+const money=n=>Number(n).toLocaleString("vi-VN")+" đ";
+
+const today=()=>new Date().toLocaleDateString(
+ "sv-SE",{timeZone:"Asia/Ho_Chi_Minh"}
+);
+
+const dateText=d=>d
+ ? d.slice(0,10).split("-").reverse().join("/")
+ : "—";
+
+const timeText=d=>new Date(d).toLocaleString(
+ "vi-VN",{timeZone:"Asia/Ho_Chi_Minh"}
+);
+
+const active=a=>a.filter(x=>!x.cancelled);
+const sum=a=>a.reduce((s,x)=>s+Number(x.amount),0);
+
+const memberName=id=>
+ data.members.find(x=>x.id===id)?.name||"—";
+
+const roundName=id=>
+ data.rounds.find(x=>x.id===id)?.name||"—";
+
+const uuid=()=>crypto.randomUUID();
+
+function result(r){
+ if(r.error)throw r.error;
+ return r.data;
+}
+
+function notice(text,error=false){
+ $("notice").textContent=text;
+ $("notice").classList.toggle("error",error);
+}
+
+function fail(e){
+ notice("Lỗi: "+(e.message||e),true);
+}
+
+function requireAdmin(){
+ if(!db||!admin||recovery)
+ throw new Error("Không có quyền quản trị.");
+}
+
+function requireDB(){
+ if(!db)throw new Error("Chưa kết nối Supabase.");
+}
+
+function options(items,selected="",all=false){
+ return (all?'<option value="">Tất cả</option>':"")+
+ items.map(x=>`<option value="${esc(x.id)}"
+ ${x.id===selected?"selected":""}>
+ ${esc(x.name)}</option>`).join("");
+}
+
+function button(label,action,id=""){
+ return `<button class="no-print"
+ data-action="${esc(action)}"
+ data-id="${esc(id)}">${esc(label)}</button>`;
+}
+
+function table(headers,rows){
+ return `<div class="scroll"><table>
+ <thead><tr>${headers.map(x=>`<th>${esc(x)}</th>`).join("")}
+ </tr></thead><tbody>
+ ${rows.length?rows.map(row=>`<tr>
+ ${row.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")
+ :`<tr><td colspan="${headers.length}" class="empty">
+ Chưa có dữ liệu</td></tr>`}
+ </tbody></table></div>`;
+}
+
+// ======================================
+// 2. ĐỌC VÀ ĐỒNG BỘ DỮ LIỆU
+// ======================================
+
+async function readAll(t){
+ let rows=[];
+ for(let start=0;;start+=500){
+ const part=result(await db.from(t).select("*")
+ .order("id").range(start,start+499));
+ rows.push(...part);
+ if(part.length<500)break;
+ }
+ return rows;
+}
+
+async function checkAdmin(){
+ if(!db){admin=false;return}
+ const session=result(await db.auth.getSession()).session;
+ admin=false;
+ if(session&&!recovery)
+ admin=!!result(await db.rpc("is_fund_admin"));
+}
+
+async function load(silent=false){
+ if(!db){
+ notice("Chưa kết nối Supabase. Đang xem giao diện ban đầu.");
+ refreshFilters();
+ render();
+ return;
+ }
+ if(loading)return;
+ loading=true;
+ try{
+ if(!silent)notice("Đang đồng bộ dữ liệu...");
+ await checkAdmin();
+ const rows=await Promise.all(tables.map(readAll));
+ tables.forEach((t,i)=>data[t]=rows[i]);
+ data.members.sort((a,b)=>a.sort_order-b.sort_order);
+ refreshFilters();
+ render();
+ $("updated").textContent=
+ "Đồng bộ gần nhất: "+timeText(new Date());
+ notice("Đã kết nối và đồng bộ dữ liệu.");
+ }catch(e){
+ admin=false;
+ render();
+ fail(e);
+ }finally{
+ loading=false;
+ }
+}
+
+function refreshFilters(){
+ $("filterMember").innerHTML=
+ options(data.members,filters.member,true);
+ $("filterRound").innerHTML=
+ options(data.rounds,filters.round,true);
+}
+
+function resetFilters(){
+ filters={};
+ $("filterForm").reset();
+ refreshFilters();
+ render();
+}
+
+$("filterForm").onsubmit=e=>{
+ e.preventDefault();
+ const next=Object.fromEntries(new FormData(e.target));
+ if((next.inFrom&&next.inTo&&next.inFrom>next.inTo)||
+    (next.outFrom&&next.outTo&&next.outFrom>next.outTo)){
+ notice("Ngày bắt đầu không được sau ngày kết thúc.",true);
+ return;
+ }
+ filters=next;
+ render();
+};
+
+// ======================================
+// 3. TÍNH TOÁN VÀ BỘ LỌC
+// ======================================
+
+function paid(member,round){
+ return sum(active(data.income).filter(x=>
+ x.member_id===member&&x.round_id===round));
+}
+
+function status(t){
+ const p=paid(t.member_id,t.round_id);
+ const a=Number(t.amount);
+ if(p>a)return "Nộp thừa";
+ if(p===a)return "Đã nộp đủ";
+ if(p===0)return "Chưa nộp";
+ return "Nộp một phần";
+}
+
+function period(d){
+ return (!filters.month||d.startsWith(filters.month))
+ &&(!filters.year||d.slice(0,4)===filters.year)
+ &&(!filters.quarter||
+ Math.ceil(Number(d.slice(5,7))/3)===Number(filters.quarter));
+}
+
+function inRange(d,a,b){
+ return (!a||d>=a)&&(!b||d<=b);
+}
+
+function filteredIn(){
+ return active(data.income).filter(x=>{
+ const t=data.round_targets.find(y=>
+ y.member_id===x.member_id&&y.round_id===x.round_id);
+ return (!filters.member||x.member_id===filters.member)
+ &&(!filters.round||x.round_id===filters.round)
+ &&(!filters.status||(t&&status(t)===filters.status))
+ &&inRange(x.transaction_date,filters.inFrom,filters.inTo)
+ &&period(x.transaction_date)
+ &&(!filters.searchIn||x.description.toLowerCase()
+ .includes(filters.searchIn.toLowerCase()));
+ }).sort((a,b)=>b.transaction_date.localeCompare(a.transaction_date));
+}
+
+function filteredOut(){
+ return active(data.expenses).filter(x=>
+ inRange(x.transaction_date,filters.outFrom,filters.outTo)
+ &&period(x.transaction_date)
+ &&(!filters.searchOut||x.description.toLowerCase()
+ .includes(filters.searchOut.toLowerCase()))
+ ).sort((a,b)=>b.transaction_date.localeCompare(a.transaction_date));
+}
+
+function memberSummary(id){
+ const targets=data.round_targets.filter(x=>
+ x.member_id===id&&(!filters.round||x.round_id===filters.round));
+ const received=sum(active(data.income).filter(x=>
+ x.member_id===id&&(!filters.round||x.round_id===filters.round)));
+ return {
+ expected:sum(targets),
+ received,
+ missing:targets.reduce((s,x)=>s+
+ Math.max(0,Number(x.amount)-paid(id,x.round_id)),0),
+ excess:targets.reduce((s,x)=>s+
+ Math.max(0,paid(id,x.round_id)-Number(x.amount)),0),
+ complete:targets.filter(x=>
+ paid(id,x.round_id)>=Number(x.amount)).length,
+ incomplete:targets.filter(x=>
+ paid(id,x.round_id)<Number(x.amount)).length
+ };
+}
+
+// ======================================
+// 4. HIỂN THỊ DANH SÁCH THU CHI
+// ======================================
+
+function incomeTable(rows,edit=admin){
+ let head=["Ngày nộp","Người nộp","Đợt thu",
+ "Nội dung","Số tiền","Ghi chú"];
+ if(edit)head.push("Thao tác");
+ return table(head,rows.map(x=>{
+ let r=[
+ dateText(x.transaction_date),
+ esc(memberName(x.member_id)),
+ esc(roundName(x.round_id)),
+ esc(x.description),
+ `<b class="green">${money(x.amount)}</b>`,
+ esc(x.note)
+ ];
+ if(edit)r.push(
+ button("Sửa","editIncome",x.id)+
+ button("Hủy","cancelIncome",x.id)
+ );
+ return r;
+ }));
+}
+
+function expenseTable(rows,edit=admin){
+ let head=["Ngày chi","Nội dung","Số tiền",
+ "Người nhận","Ghi chú"];
+ if(edit)head.push("Thao tác");
+ return table(head,rows.map(x=>{
+ let r=[
+ dateText(x.transaction_date),
+ esc(x.description),
+ `<b class="red">${money(x.amount)}</b>`,
+ esc(x.recipient),esc(x.note)
+ ];
+ if(edit)r.push(
+ button("Sửa","editExpense",x.id)+
+ button("Hủy","cancelExpense",x.id)
+ );
+ return r;
+ }));
+}
+
+// ======================================
+// 5. TRANG TỔNG QUAN VÀ CÁC MENU
+// ======================================
+
+function render(){
+ const tin=sum(active(data.income));
+ const tout=sum(active(data.expenses));
+ const bal=tin-tout;
+ $("totalIn").textContent=money(tin);
+ $("totalOut").textContent=money(tout);
+ $("balance").textContent=money(bal);
+ $("balanceBox").className="stat "+(bal<0?"red":"blue");
+ $("negative").hidden=bal>=0;
+ $("role").textContent=admin?
+ "● Chế độ quản trị":"Chế độ người xem";
+ $("adminBtn").textContent=admin?
+ "⚙ Quản trị hệ thống":"🔒 Đăng nhập quản trị";
+
+ document.querySelectorAll("#menu button").forEach(x=>
+ x.classList.toggle("primary",x.dataset.page===page));
+
+ const a=filteredIn(),b=filteredOut();
+ let html="";
+
+ if(page==="home"){
+ const max=Math.max(tin,tout,1);
+ html=`<h2>Tổng quan tình hình quỹ</h2>
+ <p><b>${data.members.filter(x=>x.active).length}</b>
+ thành viên · <b>${data.rounds.length}</b> đợt thu</p>
+ <h3>Biểu đồ tổng thu và tổng chi</h3>
+ <p>Tổng thu: <b>${money(tin)}</b></p>
+ <div class="bar" style="background:#16804b;width:${tin/max*100}%"></div>
+ <p>Tổng chi: <b>${money(tout)}</b></p>
+ <div class="bar" style="background:#ba363e;width:${tout/max*100}%"></div>
+ <h3>Tiến độ đóng quỹ</h3>`;
+ html+=data.rounds.map(r=>{
+ const t=data.round_targets.filter(x=>x.round_id===r.id);
+ const n=t.filter(x=>paid(x.member_id,x.round_id)
+ >=Number(x.amount)).length;
+ return `<p><b>${esc(r.name)}</b>: ${n}/${t.length}
+ thành viên đã đóng đủ
+ <progress max="${Math.max(t.length,1)}" value="${n}">
+ </progress></p>`;
+ }).join("")||"<p>Chưa có đợt thu.</p>";
+ html+="<h3>Khoản thu gần nhất</h3>"+
+ incomeTable(active(data.income).slice().sort((x,y)=>
+ y.transaction_date.localeCompare(x.transaction_date)
+ ).slice(0,5),false);
+ html+="<h3>Khoản chi gần nhất</h3>"+
+ expenseTable(active(data.expenses).slice().sort((x,y)=>
+ y.transaction_date.localeCompare(x.transaction_date)
+ ).slice(0,5),false);
+ }
+
+ if(page==="income"){
+ html="<h2>Quản lý thu quỹ</h2>";
+ if(admin)html+=button("+ Thêm khoản thu","newIncome")+
+ button("Nhập thu hàng loạt","batch");
+ html+=incomeTable(a)+
+ `<p><b>Tổng thu theo lọc: ${money(sum(a))}</b></p>`;
+ }
+
+ if(page==="expenses"){
+ html="<h2>Quản lý chi quỹ</h2>";
+ if(admin)html+=button("+ Thêm khoản chi","newExpense");
+ html+=expenseTable(b)+
+ `<p><b>Tổng chi theo lọc: ${money(sum(b))}</b></p>`;
+ }
+
+ if(page==="rounds"){
+ html="<h2>Quản lý đợt thu</h2>";
+ if(admin)html+=button("+ Tạo đợt thu","newRound");
+ html+=data.rounds.filter(r=>
+ !filters.round||r.id===filters.round
+ ).map(r=>{
+ const targets=data.round_targets.filter(x=>x.round_id===r.id);
+ const t=targets.filter(x=>
+ (!filters.member||x.member_id===filters.member)&&
+ (!filters.status||status(x)===filters.status));
+ const missing=targets.reduce((s,x)=>s+
+ Math.max(0,Number(x.amount)-paid(x.member_id,r.id)),0);
+ return `<h3>${esc(r.name)}</h3>
+ <p>${esc(r.description)}</p>
+ <p>${dateText(r.start_date)} – ${dateText(r.end_date)}
+ | ${r.closed?"Đã kết thúc":"Đang thu"}</p>
+ <p>Dự kiến: <b>${money(sum(targets))}</b>
+ | Đã thu: <b>${money(sum(active(data.income).filter(x=>
+ x.round_id===r.id)))}</b>
+ | Còn thiếu: <b>${money(missing)}</b></p>
+ ${admin?button("Sửa đợt thu","editRound",r.id):""}
+ ${table(["Thành viên","Phải nộp","Đã nộp","Còn thiếu","Trạng thái"],
+ t.map(x=>[
+ esc(memberName(x.member_id)),money(x.amount),
+ money(paid(x.member_id,r.id)),
+ money(Math.max(0,Number(x.amount)-paid(x.member_id,r.id))),
+ esc(status(x))
+ ]))}`;
+ }).join("")||"<p>Chưa có đợt thu.</p>";
+ }
+
+ if(page==="members"){
+ html="<h2>Danh sách thành viên</h2>";
+ if(admin)html+=button("+ Thêm thành viên","newMember");
+ let head=["STT","Họ tên","Phải nộp","Đã nộp",
+ "Còn thiếu","Nộp thừa","Đợt đủ","Đợt thiếu"];
+ if(admin)head.push("Thao tác");
+ html+=table(head,data.members.filter(x=>
+ (!filters.member||x.id===filters.member)&&
+ (!filters.status||data.round_targets.some(t=>
+ t.member_id===x.id&&
+ (!filters.round||t.round_id===filters.round)&&
+ status(t)===filters.status))
+ ).map((x,i)=>{
+ const s=memberSummary(x.id);
+ let r=[i+1,button(x.name,"detail",x.id)+
+ (x.active?"":" (Ngừng hoạt động)"),
+ money(s.expected),money(s.received),money(s.missing),
+ money(s.excess),s.complete,s.incomplete];
+ if(admin)r.push(button("Sửa","editMember",x.id));
+ return r;
+ }));
+ }
+
+ if(page==="report"){
+ html=`<h2>Báo cáo thu chi theo bộ lọc</h2>
+ <p>Thời điểm lập báo cáo: ${timeText(new Date())}</p>
+ <p>Tổng thu theo lọc: <b class="green">${money(sum(a))}</b></p>
+ <p>Tổng chi theo lọc: <b class="red">${money(sum(b))}</b></p>
+ <p>Chênh lệch thu chi theo lọc: <b>${money(sum(a)-sum(b))}</b></p>
+ <p class="muted">Chênh lệch theo lọc không phải số dư toàn quỹ.</p>
+ <div class="actions no-print">
+ ${button("Xuất Excel","excel")}
+ ${button("In / Lưu PDF","print")}
+ </div>
+ <h3>Chi tiết khoản thu</h3>${incomeTable(a,false)}
+ <h3>Chi tiết khoản chi</h3>${expenseTable(b,false)}`;
+ }
+
+ $("content").innerHTML=html;
+}
+
+document.querySelectorAll("#menu button").forEach(b=>{
+ b.onclick=()=>{page=b.dataset.page;render()};
+});
+
+// ======================================
+// 6. HỘP THOẠI NHẬP LIỆU
+// ======================================
+
+function dialog(title,body,onSave,label="Lưu dữ liệu"){
+ const d=$("modal");
+ if(d.open)d.close();
+ d.innerHTML=`<h2>${esc(title)}</h2>
+ <p id="modalError" class="red"></p>
+ <form id="editForm">${body}
+ <div class="actions">
+ ${onSave?`<button class="primary">${esc(label)}</button>`:""}
+ <button type="button" id="closeModal">Đóng / Hủy</button>
+ </div></form>`;
+ $("closeModal").onclick=()=>{if(!saving)d.close()};
+ d.oncancel=e=>{if(saving)e.preventDefault()};
+ $("editForm").onsubmit=async e=>{
+ e.preventDefault();
+ if(!onSave||saving)return;
+ saving=true;
+ const controls=[...e.target.querySelectorAll("button")];
+ controls.forEach(x=>x.disabled=true);
+ try{
+ await onSave(Object.fromEntries(new FormData(e.target)),e.target);
+ d.close();
+ }catch(err){
+ $("modalError").textContent=err.message||err;
+ }finally{
+ saving=false;
+ controls.forEach(x=>x.disabled=false);
+ }
+ };
+ d.showModal();
+}
+
+function field(label,name,value="",type="text",required=true){
+ return `<label>${esc(label)}
+ <input type="${type}" name="${name}" value="${esc(value)}"
+ ${required?"required":""}
+ ${type==="number"?'step="1" min="0" max="1000000000000"':""}>
+ </label>`;
+}
+
+function validAmount(v){
+ const n=Number(v);
+ if(!Number.isSafeInteger(n)||n<=0||n>1000000000000)
+ throw new Error("Số tiền không hợp lệ.");
+ return n;
+}
+
+async function saveRow(t,id,values,editing){
+ requireAdmin();
+ if(editing){
+ const rows=result(await db.from(t).update(values)
+ .eq("id",id).select("id"));
+ if(rows.length!==1)throw new Error("Không cập nhật được dữ liệu.");
+ }else{
+ result(await db.from(t).insert({id,...values}));
+ }
+ await load();
+}
+
+function editIncome(id=""){
+ requireAdmin();
+ if(!data.round_targets.length)
+ throw new Error("Hãy tạo đợt thu trước.");
+ const x=data.income.find(r=>r.id===id)||{};
+ const key=id||uuid();
+ const targets=data.round_targets.map(t=>({
+ id:t.id,
+ name:roundName(t.round_id)+" — "+memberName(t.member_id)
+ }));
+ const selected=data.round_targets.find(t=>
+ t.round_id===x.round_id&&t.member_id===x.member_id)?.id;
+ dialog(id?"Sửa khoản thu":"Thêm khoản thu",`
+ <label>Đợt thu và thành viên
+ <select name="target" required>${options(targets,selected)}</select>
+ </label>
+ ${field("Số tiền nộp","amount",x.amount??"","number")}
+ ${field("Ngày nộp","transaction_date",x.transaction_date||today(),"date")}
+ ${field("Nội dung thu","description",x.description||"Đóng quỹ", "text",false)}
+ ${field("Ghi chú","note",x.note||"","text",false)}
+ `,async v=>{
+ const t=data.round_targets.find(y=>y.id===v.target);
+ if(!t)throw new Error("Đợt thu không hợp lệ.");
+ await saveRow("income",key,{
+ round_id:t.round_id,member_id:t.member_id,
+ amount:validAmount(v.amount),
+ transaction_date:v.transaction_date,
+ description:v.description,note:v.note
+ },!!id);
+ });
+}
+
+function editExpense(id=""){
+ requireAdmin();
+ const x=data.expenses.find(r=>r.id===id)||{};
+ const key=id||uuid();
+ dialog(id?"Sửa khoản chi":"Thêm khoản chi",`
+ ${field("Nội dung chi","description",x.description)}
+ ${field("Số tiền chi","amount",x.amount??"","number")}
+ ${field("Ngày chi","transaction_date",x.transaction_date||today(),"date")}
+ ${field("Người nhận","recipient",x.recipient||"","text",false)}
+ ${field("Ghi chú","note",x.note||"","text",false)}
+ `,async v=>{
+ if(!v.description.trim())throw new Error("Nhập nội dung chi.");
+ await saveRow("expenses",key,{
+ ...v,amount:validAmount(v.amount)
+ },!!id);
+ });
+}
+
+async function cancelRow(t,id){
+ requireAdmin();
+ if(!confirm("Anh có chắc muốn hủy giao dịch này?"))return;
+ await saveRow(t,id,{cancelled:true},true);
+}
+
+function editMember(id=""){
+ requireAdmin();
+ const x=data.members.find(r=>r.id===id)||{};
+ const key=id||uuid();
+ dialog(id?"Sửa thành viên":"Thêm thành viên",`
+ ${field("Họ tên","name",x.name||"")}
+ <label>Trạng thái
+ <select name="active">
+ <option value="true">Đang hoạt động</option>
+ <option value="false" ${x.active===false?"selected":""}>
+ Ngừng hoạt động</option>
+ </select></label>
+ `,async v=>{
+ if(!v.name.trim())throw new Error("Nhập tên thành viên.");
+ await saveRow("members",key,{
+ name:v.name.trim(),active:v.active==="true",
+ sort_order:x.sort_order??data.members.length+1
+ },!!id);
+ });
+}
+
+function editRound(id=""){
+ requireAdmin();
+ const r=data.rounds.find(x=>x.id===id)||{};
+ const key=id||uuid();
+ const members=data.members.filter(m=>m.active||
+ data.round_targets.some(t=>t.round_id===id&&t.member_id===m.id));
+ dialog(id?"Chỉnh sửa đợt thu":"Tạo đợt thu",`
+ ${field("Tên đợt thu","name",r.name||"")}
+ ${field("Nội dung","description",r.description||"","text",false)}
+ ${field("Ngày bắt đầu","start_date",r.start_date||today(),"date")}
+ ${field("Hạn đóng","end_date",r.end_date||"","date",false)}
+ ${field("Ghi chú","note",r.note||"","text",false)}
+ <label>Mức thu chung
+ <input type="number" id="commonAmount" min="0" step="1" value="0">
+ </label>
+ <button type="button" id="applyAmount">Áp dụng cho tất cả</button>
+ <h3>Mức đóng góp của từng thành viên</h3>
+ ${members.map(m=>{
+ const t=data.round_targets.find(x=>x.round_id===id&&x.member_id===m.id);
+ return field(m.name,"target_"+m.id,t?.amount??0,"number");
+ }).join("")}
+ <label class="check"><input type="checkbox" name="closed"
+ ${r.closed?"checked":""}>Đã kết thúc đợt thu</label>
+ `,async v=>{
+ if(v.end_date&&v.end_date<v.start_date)
+ throw new Error("Hạn đóng không hợp lệ.");
+ const targets=members.map(m=>{
+ const amount=Number(v["target_"+m.id]);
+ if(!Number.isSafeInteger(amount)||amount<0||amount>1000000000000)
+ throw new Error("Mức đóng góp không hợp lệ.");
+ return {member_id:m.id,amount};
+ });
+ result(await db.rpc("save_fund_round",{
+ p_round:{
+ id:key,name:v.name,start_date:v.start_date,
+ end_date:v.end_date||null,description:v.description,
+ note:v.note,closed:v.closed==="on"
+ },
+ p_targets:targets
+ }));
+ await load();
+ });
+ $("applyAmount").onclick=()=>{
+ const value=$("commonAmount").value;
+ document.querySelectorAll('[name^="target_"]').forEach(x=>x.value=value);
+ };
+}
+
+// ======================================
+// 7. NHẬP THU HÀNG LOẠT
+// ======================================
+
+function batch(){
+ requireAdmin();
+ if(!data.rounds.length)throw new Error("Hãy tạo đợt thu trước.");
+ dialog("Chọn đợt thu",`
+ <label>Đợt thu<select name="round" required>
+ ${options(data.rounds)}</select></label>
+ `,async v=>{
+ setTimeout(()=>batchForm(v.round),0);
+ },"Tiếp tục");
+}
+
+function batchForm(roundId){
+ requireAdmin();
+ const targets=data.round_targets.filter(x=>x.round_id===roundId);
+ const ids=Object.fromEntries(targets.map(x=>[x.id,uuid()]));
+ dialog("Nhập thu hàng loạt – "+roundName(roundId),`
+ <div class="actions">
+ <button type="button" id="selectAll">Chọn tất cả</button>
+ <button type="button" id="clearAll">Bỏ chọn</button>
+ </div>
+ <label>Mức thu chung<input type="number" id="batchAmount" min="1"></label>
+ <label>Ngày nộp chung<input type="date" id="batchDate" value="${today()}"></label>
+ <button type="button" id="applyBatch">Áp dụng số tiền và ngày</button>
+ ${table(["Chọn","Thành viên","Phải nộp","Đã nộp","Nộp lần này","Ngày","Ghi chú"],
+ targets.map(t=>[
+ `<input type="checkbox" name="check_${t.id}">`,
+ esc(memberName(t.member_id)),
+ money(t.amount),money(paid(t.member_id,roundId)),
+ `<input type="number" min="0" step="1" name="amount_${t.id}"
+ value="${Math.max(0,Number(t.amount)-paid(t.member_id,roundId))}"
+ style="width:115px">`,
+ `<input type="date" name="date_${t.id}" value="${today()}">`,
+ `<input name="note_${t.id}" style="width:120px">`
+ ]))}
+ `,async v=>{
+ const rows=targets.filter(t=>v["check_"+t.id]==="on").map(t=>({
+ id:ids[t.id],round_id:roundId,member_id:t.member_id,
+ amount:validAmount(v["amount_"+t.id]),
+ transaction_date:v["date_"+t.id],
+ description:"Đóng quỹ",note:v["note_"+t.id]||""
+ }));
+ if(!rows.length)throw new Error("Chưa chọn thành viên.");
+ if(rows.some(x=>!x.transaction_date))
+ throw new Error("Thiếu ngày nộp.");
+ result(await db.from("income").insert(rows));
+ await load();
+ });
+ $("selectAll").onclick=()=>document.querySelectorAll(
+ '[name^="check_"]').forEach(x=>x.checked=true);
+ $("clearAll").onclick=()=>document.querySelectorAll(
+ '[name^="check_"]').forEach(x=>x.checked=false);
+ $("applyBatch").onclick=()=>{
+ document.querySelectorAll('[name^="amount_"]').forEach(x=>{
+ if($("batchAmount").value)x.value=$("batchAmount").value;
+ });
+ document.querySelectorAll('[name^="date_"]').forEach(
+ x=>x.value=$("batchDate").value);
+ };
+}
+
+// ======================================
+// 8. ĐĂNG NHẬP VÀ QUẢN TRỊ
+// ======================================
+
+function adminPanel(){
+ try{
+ requireDB();
+ if(!admin){
+ dialog("Đăng nhập quản trị",`
+ ${field("Email","email","","email")}
+ ${field("Mật khẩu","password","","password")}
+ <label class="check">
+ <input type="checkbox" id="showLogin">Hiển thị mật khẩu
+ </label>
+ <button type="button" id="forgot">Quên mật khẩu</button>
+ `,async v=>{
+ result(await db.auth.signInWithPassword({
+ email:v.email,password:v.password
+ }));
+ await checkAdmin();
+ if(!admin){
+ await db.auth.signOut({scope:"local"});
+ throw new Error("Tài khoản không được cấp quyền quản trị.");
+ }
+ await load();
+ },"Đăng nhập");
+ $("showLogin").onchange=e=>{
+ $("editForm").elements.password.type=
+ e.target.checked?"text":"password";
+ };
+ $("forgot").onclick=forgotPassword;
+ }else{
+ dialog("Quản trị hệ thống",`
+ <div class="actions">
+ ${button("Đổi mật khẩu","password")}
+ ${button("Lịch sử chỉnh sửa","audit")}
+ ${button("Sao lưu dữ liệu","backup")}
+ ${button("Đăng xuất","logout")}
+ </div>`,null);
+ }
+ }catch(e){fail(e)}
+}
+
+function forgotPassword(){
+ dialog("Khôi phục mật khẩu",`
+ ${field("Email quản trị","email","","email")}
+ `,async v=>{
+ if(location.protocol!=="https:")
+ throw new Error("Cần triển khai Web App lên HTTPS trước.");
+ result(await db.auth.resetPasswordForEmail(v.email,{
+ redirectTo:location.origin+location.pathname
+ }));
+ notice("Đã gửi yêu cầu khôi phục. Hãy kiểm tra hộp thư.");
+ },"Gửi yêu cầu");
+}
+
+function changePassword(reset=false){
+ if(!reset)requireAdmin();
+ dialog(reset?"Khôi phục mật khẩu":"Đổi mật khẩu quản trị",`
+ ${reset?"":field("Mật khẩu hiện tại","oldPassword","","password")}
+ ${field("Mật khẩu mới","newPassword","","password")}
+ ${field("Xác nhận mật khẩu mới","confirmPassword","","password")}
+ <label class="check">
+ <input type="checkbox" id="showPassword">Hiển thị mật khẩu
+ </label>
+ `,async v=>{
+ if(v.newPassword.length<8)
+ throw new Error("Mật khẩu mới phải có ít nhất 8 ký tự.");
+ if(v.newPassword!==v.confirmPassword)
+ throw new Error("Hai mật khẩu mới không trùng khớp.");
+ if(!reset){
+ const user=result(await db.auth.getUser()).user;
+ result(await db.auth.signInWithPassword({
+ email:user.email,password:v.oldPassword
+ }));
+ await checkAdmin();
+ requireAdmin();
+ }
+ result(await db.auth.updateUser({password:v.newPassword}));
+ admin=false;
+ recovery=false;
+ render();
+ const logout=await db.auth.signOut({scope:"global"});
+ if(logout.error){
+ notice("Đã đổi mật khẩu, nhưng chưa xác nhận thu hồi mọi phiên đăng nhập. Hãy đăng xuất toàn bộ thiết bị.",true);
+ return;
+ }
+ await load();
+ notice("Đổi mật khẩu thành công. Hãy đăng nhập lại.");
+ },"Lưu mật khẩu mới");
+ $("showPassword").onchange=e=>{
+ $("editForm").querySelectorAll(
+ 'input[name$="Password"]').forEach(x=>
+ x.type=e.target.checked?"text":"password");
+ };
+}
+
+// ======================================
+// 9. LỊCH SỬ, SAO LƯU, BÁO CÁO
+// ======================================
+
+async function audit(){
+ requireAdmin();
+ const rows=result(await db.from("audit_logs")
+ .select("*").order("id",{ascending:false}).limit(200));
+ dialog("200 thay đổi gần nhất",table(
+ ["Thời gian","Bảng","Thao tác","Nội dung"],
+ rows.map(x=>[
+ esc(timeText(x.created_at)),esc(x.table_name),esc(x.action),
+ `<details><summary>Xem chi tiết</summary>
+ <pre style="white-space:pre-wrap">${esc(JSON.stringify({
+ before:x.old_data,after:x.new_data
+ },null,2))}</pre></details>`
+ ])
+ ),null);
+}
+
+async function backup(){
+ requireAdmin();
+ if(!result(await db.rpc("is_fund_admin")))
+ throw new Error("Phiên quản trị không hợp lệ.");
+ const rows=await Promise.all(tables.map(readAll));
+ const snapshot=Object.fromEntries(tables.map((t,i)=>[t,rows[i]]));
+ const blob=new Blob([JSON.stringify({
+ version:1,created_at:new Date().toISOString(),data:snapshot
+ },null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;a.download="SAO-LUU-QUY-"+today()+".json";
+ a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+ notice("Đã tạo file sao lưu dữ liệu.");
+}
+
+function excel(){
+ if(!window.XLSX)throw new Error("Chưa tải được thư viện Excel.");
+ const a=filteredIn(),b=filteredOut();
+ const wb=XLSX.utils.book_new();
+ const add=(name,rows)=>XLSX.utils.book_append_sheet(
+ wb,XLSX.utils.aoa_to_sheet(rows),name);
+ add("Tong hop",[
+ ["QUẢN LÝ QUỸ NHÓM CKII NỘI - BẠC LIÊU"],
+ ["Created by: BSCKI. HUỲNH VĂN LÂU"],
+ ["Thời điểm",timeText(new Date())],
+ ["Bộ lọc",JSON.stringify(filters)],
+ ["Tổng thu theo lọc",sum(a)],
+ ["Tổng chi theo lọc",sum(b)],
+ ["Chênh lệch theo lọc",sum(a)-sum(b)],
+ ["Số dư toàn quỹ",sum(active(data.income))-sum(active(data.expenses))]
+ ]);
+ add("Thu quy",[
+ ["Ngày","Thành viên","Đợt thu","Nội dung","Số tiền","Ghi chú"],
+ ...a.map(x=>[dateText(x.transaction_date),memberName(x.member_id),
+ roundName(x.round_id),x.description,Number(x.amount),x.note])
+ ]);
+ add("Chi quy",[
+ ["Ngày","Nội dung","Số tiền","Người nhận","Ghi chú"],
+ ...b.map(x=>[dateText(x.transaction_date),x.description,
+ Number(x.amount),x.recipient,x.note])
+ ]);
+ XLSX.writeFile(wb,"BAO-CAO-QUY-"+today()+".xlsx");
+}
+
+// ======================================
+// 10. XỬ LÝ CÁC NÚT CHỨC NĂNG
+// ======================================
+
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-action]");
+ if(!b||b.disabled)return;
+ const id=b.dataset.id;
+ const action=b.dataset.action;
+ b.disabled=true;
+ try{
+ switch(action){
+ case "newIncome":editIncome();break;
+ case "editIncome":editIncome(id);break;
+ case "newExpense":editExpense();break;
+ case "editExpense":editExpense(id);break;
+ case "cancelIncome":await cancelRow("income",id);break;
+ case "cancelExpense":await cancelRow("expenses",id);break;
+ case "newRound":editRound();break;
+ case "editRound":editRound(id);break;
+ case "newMember":editMember();break;
+ case "editMember":editMember(id);break;
+ case "batch":batch();break;
+ case "password":changePassword();break;
+ case "audit":await audit();break;
+ case "backup":await backup();break;
+ case "excel":excel();break;
+ case "print":window.print();break;
+ case "detail":
+ dialog("Lịch sử đóng quỹ – "+memberName(id),
+ incomeTable(active(data.income).filter(x=>
+ x.member_id===id),false),null);
+ break;
+ case "logout":
+ result(await db.auth.signOut({scope:"local"}));
+ admin=false;
+ $("modal").close();
+ await load();
+ break;
+ }
+ }catch(err){
+ fail(err);
+ if($("modal").open&&$("modalError"))
+ $("modalError").textContent=err.message||err;
+ }finally{
+ b.disabled=false;
+ }
+});
+
+// ======================================
+// 11. KHỞI ĐỘNG ỨNG DỤNG
+// ======================================
+
+refreshFilters();
+render();
+
+if(db){
+ db.auth.onAuthStateChange((event)=>{
+ if(event==="PASSWORD_RECOVERY"){
+ recovery=true;
+ admin=false;
+ setTimeout(()=>changePassword(true),0);
+ }else if(event==="SIGNED_OUT"){
+ admin=false;
+ setTimeout(()=>{render();load(true)},0);
+ }
+ });
+ load();
+ setInterval(()=>{if(!saving)load(true)},30000);
+ window.addEventListener("online",()=>load());
+ window.addEventListener("offline",()=>
+ notice("Mất kết nối Internet. Dữ liệu có thể chưa cập nhật.",true));
+}else{
+ notice("Chưa kết nối Supabase. Hãy thực hiện BƯỚC 6.");
+}
+</script>
+</body>
+</html>
