@@ -631,7 +631,12 @@ function render(){
  | Đã thu: <b>${money(sum(active(data.income).filter(x=>
  x.round_id===r.id)))}</b>
  | Còn thiếu: <b>${money(missing)}</b></p>
- ${admin?button("Sửa đợt thu","editRound",r.id):""}
+ 
+${admin?button("Sửa đợt thu","editRound",r.id)+
+`<button type="button" class="no-print red"
+data-action="deleteRound" data-id="${esc(r.id)}">
+🗑 Xóa đợt thu</button>`:""}
+
  ${table(["Thành viên","Phải nộp","Đã nộp","Còn thiếu","Trạng thái"],
  t.map(x=>[
  esc(memberName(x.member_id)),money(x.amount),
@@ -825,6 +830,43 @@ function editMember(id=""){
  },!!id);
  });
 }
+
+async function deleteRound(id){
+ requireAdmin();
+
+ const r=data.rounds.find(x=>x.id===id);
+
+ if(!r){
+ throw new Error("Không tìm thấy đợt thu.");
+ }
+
+ const validIncome=data.income.filter(x=>
+ x.round_id===id && !x.cancelled
+ );
+
+ if(validIncome.length>0){
+ throw new Error(
+ "Không thể xóa vì đợt thu còn khoản thu hợp lệ."
+ );
+ }
+
+ const confirmed=confirm(
+ "Anh có chắc chắn muốn xóa đợt thu:\n\n"+
+ r.name+
+ "\n\nThao tác này không thể hoàn tác!"
+ );
+
+ if(!confirmed)return;
+
+ result(await db.rpc("delete_fund_round",{
+ p_round_id:id
+ }));
+
+ await load();
+
+ notice("Đã xóa đợt thu thành công.");
+}
+
 
 function editRound(id=""){
  requireAdmin();
@@ -1120,7 +1162,10 @@ document.addEventListener("click",async e=>{
  case "cancelIncome":await cancelRow("income",id);break;
  case "cancelExpense":await cancelRow("expenses",id);break;
  case "newRound":editRound();break;
- case "editRound":editRound(id);break;
+ 
+case "editRound":editRound(id);break;
+case "deleteRound":await deleteRound(id);break;
+
  case "newMember":editMember();break;
  case "editMember":editMember(id);break;
  case "batch":batch();break;
