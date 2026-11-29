@@ -831,7 +831,9 @@ function editMember(id=""){
  });
 }
 
+
 async function deleteRound(id){
+ try{
  requireAdmin();
 
  const r=data.rounds.find(x=>x.id===id);
@@ -840,32 +842,59 @@ async function deleteRound(id){
  throw new Error("Không tìm thấy đợt thu.");
  }
 
- const validIncome=data.income.filter(x=>
+ // Lay du lieu moi nhat tu Supabase
+ const rows=await readAll("income");
+
+ const validIncome=rows.filter(x=>
  x.round_id===id && !x.cancelled
  );
 
- if(validIncome.length>0){
- throw new Error(
- "Không thể xóa vì đợt thu còn khoản thu hợp lệ."
+ const totalAmount=validIncome.reduce(
+ (s,x)=>s+Number(x.amount),0
  );
- }
 
+ // Xac nhan lan 1
  const confirmed=confirm(
- "Anh có chắc chắn muốn xóa đợt thu:\n\n"+
- r.name+
- "\n\nThao tác này không thể hoàn tác!"
+ "XÁC NHẬN XÓA ĐỢT THU\n\n"+
+ "Tên đợt thu: "+r.name+"\n"+
+ "Số khoản thu: "+validIncome.length+"\n"+
+ "Số tiền đã thu: "+money(totalAmount)+"\n\n"+
+ "Tổng thu và số dư quỹ sẽ giảm: "+
+ money(totalAmount)+"\n\n"+
+ "Toàn bộ khoản thu thuộc đợt này sẽ bị xóa.\n"+
+ "Thao tác không thể hoàn tác trực tiếp.\n\n"+
+ "Anh có chắc chắn muốn tiếp tục?"
  );
 
  if(!confirmed)return;
 
+ // Xac nhan lan 2
+ const verify=prompt(
+ "Để xác nhận xóa, hãy nhập chữ XOA:"
+ );
+
+ if(verify!=="XOA")return;
+
+ // Thuc hien xoa tai Supabase
  result(await db.rpc("delete_fund_round",{
  p_round_id:id
  }));
 
  await load();
 
- notice("Đã xóa đợt thu thành công.");
+ notice("Đã xóa toàn bộ đợt thu: "+r.name);
+
+ alert("Đã xóa đợt thu thành công!");
+
+ }catch(e){
+
+ alert("Không thể xóa đợt thu:\n"+e.message);
+
+ fail(e);
+
+ }
 }
+
 
 
 function editRound(id=""){
